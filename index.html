@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#165a34">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jass">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Jass-Zähler</title>
+<style>
+  :root{
+    --bg:#0f3d24; --card:#ffffff; --ink:#1d2320; --muted:#66706a; --line:#e2e6e3;
+    --green:#165a34; --green2:#1f7a47; --red:#b8322a; --gold:#c9962a;
+    --a:#1f6fb2; --b:#b8322a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  header{color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 8px;display:flex;align-items:center;justify-content:space-between}
+  header h1{font-size:20px;margin:0}
+  header small{opacity:.75}
+  main{padding:0 10px 10px;max-width:640px;margin:0 auto}
+  .card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .card h2{font-size:17px;margin:0 0 10px}
+  .card h3{font-size:15px;margin:14px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  nav{position:fixed;left:0;right:0;bottom:0;background:#fff;display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+  nav button{flex:1;border:0;background:none;padding:10px 0 8px;font-size:12px;color:var(--muted)}
+  nav button b{display:block;font-size:20px;line-height:1.1}
+  nav button.on{color:var(--green);font-weight:700}
+  button{font:inherit}
+  .btn{border:0;border-radius:10px;padding:12px 14px;font-weight:600;background:var(--green);color:#fff;font-size:16px}
+  .btn.full{width:100%}
+  .btn.ghost{background:#eef2ef;color:var(--ink)}
+  .btn.red{background:var(--red)}
+  .btn.small{padding:7px 10px;font-size:14px}
+  .btn:disabled{opacity:.4}
+  .row{display:flex;gap:8px;align-items:center}
+  .row>*{flex:1}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  label{display:block;font-size:14px;color:var(--muted);margin:8px 0 4px}
+  input[type=text],input[type=number],select{width:100%;font-size:17px;padding:10px;border:1px solid #cfd6d1;border-radius:10px;background:#fff;color:var(--ink)}
+  input.big{font-size:28px;text-align:center;font-weight:700;padding:8px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{border:1px solid #cfd6d1;background:#fff;border-radius:999px;padding:8px 12px;font-size:15px}
+  .chip.on{background:var(--green);color:#fff;border-color:var(--green)}
+  .score{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .team{border-radius:12px;padding:10px;color:#fff;text-align:center}
+  .team.A{background:var(--a)} .team.B{background:var(--b)}
+  .team .names{font-size:14px;opacity:.95}
+  .team .pts{font-size:40px;font-weight:800;line-height:1.1}
+  .team .rest{font-size:13px;opacity:.85}
+  .bar{height:6px;background:rgba(255,255,255,.3);border-radius:3px;margin-top:6px;overflow:hidden}
+  .bar i{display:block;height:100%;background:#fff}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:600;font-size:13px}
+  .muted{color:var(--muted);font-size:14px}
+  .pos{color:#1b7a3e;font-weight:700} .neg{color:var(--red);font-weight:700}
+  .teamlbl{font-weight:700} .teamlbl.A{color:var(--a)} .teamlbl.B{color:var(--b)}
+  .weis{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+  .weis button{border:1px solid #cfd6d1;background:#f6f8f6;border-radius:8px;padding:6px 8px;font-size:14px}
+  .toggle{display:flex;align-items:center;gap:8px;padding:8px 0}
+  .toggle input{width:22px;height:22px}
+  .pair{display:block;border:1px solid #cfd6d1;border-radius:10px;padding:10px;margin:6px 0}
+  .pair.on{border-color:var(--green);background:#eaf5ee}
+  .pill{display:inline-block;background:#eef2ef;border-radius:6px;padding:1px 6px;font-size:12px;color:var(--muted)}
+  .warn{background:#fff6e0;border:1px solid #f0d58a;color:#6b5210;border-radius:10px;padding:10px;font-size:14px}
+  .list-item{border-bottom:1px solid var(--line);padding:10px 0}
+  .list-item:last-child{border-bottom:0}
+  .right{text-align:right}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+  .modal .sheet{background:#fff;width:100%;max-width:640px;border-radius:16px 16px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:20}
+  details summary{cursor:pointer;color:var(--muted);font-size:14px;padding:4px 0}
+</style>
+</head>
+<body>
+<header><h1>🃏 Jass-Zähler</h1><small id="hdr"></small></header>
+<main id="main"></main>
+<nav id="nav">
+  <button data-tab="spiel"><b>♠</b>Partie</button>
+  <button data-tab="verlauf"><b>☰</b>Abende</button>
+  <button data-tab="stats"><b>★</b>Statistik</button>
+  <button data-tab="saldo"><b>₣</b>Saldo</button>
+  <button data-tab="einst"><b>⚙</b>Mehr</button>
+</nav>
+<div id="modal"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Jass-Zähler (Schieber 2 gegen 2) – läuft komplett offline.
+   Daten: localStorage (+ Export/Import als JSON-Datei).
+   ========================================================= */
+const KEY = 'jass-zaehler-v1';
+const DATA_VERSION = 1;
+
+const DEFAULT_SETTINGS = {
+  zielpunkte: 2500,          // 0 = kein Ziel, Partie manuell beenden
+  kartenpunkte: 157,         // Punkte pro Runde inkl. letzter Stich
+  matchPunkte: 257,          // Punkte bei Match (157 + 100 Bonus)
+  stoeckPunkte: 20,
+  weisMitFaktor: true,
+  stoeckMitFaktor: true,
+  spielarten: [
+    { name: 'Eicheln', faktor: 1 },
+    { name: 'Rosen', faktor: 1 },
+    { name: 'Schellen', faktor: 2 },
+    { name: 'Schilten', faktor: 2 },
+    { name: 'Obenabe', faktor: 3 },
+    { name: 'Undenufe', faktor: 3 }
+  ],
+  // Geld (pro Person: jeder Verlierer zahlt, jeder Gewinner erhält)
+  chfProPartie: 5.00,
+  chfProEinheit: 0.00,       // zusätzlich pro Einheit Punktdifferenz
+  punkteProEinheit: 100,     // z.B. CHF 0.50 pro 100 Punkte Differenz
+  einheitAbrunden: true,     // nur volle Einheiten zählen
+  chfProMatch: 0.00,         // pro Match, den ein Team macht (zahlt Gegner, pro Person)
+  schneiderAktiv: false,
+  schneiderGrenze: 1250,     // Verlierer unter dieser Punktzahl = Schneider
+  schneiderFaktor: 2,
+  rundung005: true           // auf 5 Rappen runden
+};
+
+let S = load();
+let tab = S.players.length === 4 ? 'spiel' : 'setup';
+let draft = newDraft();
+let editRoundIdx = null;
+
+/* ---------- Speicher ---------- */
+function blank(){
+  return { version: DATA_VERSION, players: [], settings: clone(DEFAULT_SETTINGS), games: [], settlements: [], lastBackup: null };
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(!raw) return blank();
+    const d = JSON.parse(raw);
+    return migrate(d);
+  }catch(e){ console.error(e); return blank(); }
+}
+function migrate(d){
+  const b = blank();
+  d = Object.assign(b, d);
+  d.settings = Object.assign(clone(DEFAULT_SETTINGS), d.settings || {});
+  d.games = d.games || []; d.settlements = d.settlements || [];
+  return d;
+}
+function save(){
+  const json = JSON.stringify(S);
+  try{ localStorage.setItem(KEY, json); }
+  catch(e){ alert('Speichern fehlgeschlagen: ' + e.message); }
+  idbPut(json);
+}
+/* Zweiter Speicherort (IndexedDB) als Reserve, falls localStorage geleert wird */
+function idbOpen(){ return new Promise((res, rej) => { const r = indexedDB.open('jass-db', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+function idbPut(json){ try{ idbOpen().then(db => { db.transaction('kv','readwrite').objectStore('kv').put(json, 'state'); }).catch(()=>{}); }catch(e){} }
+function idbGet(){ return idbOpen().then(db => new Promise(res => { const q = db.transaction('kv').objectStore('kv').get('state'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); })).catch(() => null); }
+// Wenn localStorage leer ist, aber die Reserve Daten hat: automatisch wiederherstellen
+if (!localStorage.getItem(KEY)) idbGet().then(json => {
+  if (!json) return;
+  try{ const d = JSON.parse(json); if (d.players && d.players.length){ S = migrate(d); localStorage.setItem(KEY, json); tab = S.players.length === 4 ? 'spiel' : 'setup'; render(); toast('Daten aus Reserve wiederhergestellt'); } }catch(e){}
+});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+/* ---------- Hilfen ---------- */
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function num(v, d=0){ const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : d; }
+function int(v, d=0){ const n = parseInt(v, 10); return isFinite(n) ? n : d; }
+function chf(v){ const s = (Math.abs(v) < 0.005 ? 0 : v).toFixed(2); return 'CHF ' + s.replace(/\B(?=(\d{3})+(?!\d))/g, "'"); }
+function chfSigned(v){ return (v > 0.004 ? '+' : '') + chf(v); }
+function cls(v){ return v > 0.004 ? 'pos' : v < -0.004 ? 'neg' : ''; }
+function round05(v){ return Math.round(v * 20) / 20; }
+function pname(id){ const p = S.players.find(p => p.id === id); return p ? p.name : '?'; }
+function teamNames(t){ return t.map(pname).join(' & '); }
+function fmtDate(ts){ const d = new Date(ts); return d.toLocaleDateString('de-CH') + ' ' + d.toLocaleTimeString('de-CH', {hour:'2-digit', minute:'2-digit'}); }
+function toast(msg){ const t = document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(), 2200); }
+function activeGame(){ return S.games.find(g => !g.finished); }
+function newDraft(){ return { art: 0, pA: '', pB: '', match: null, weisA: 0, weisB: 0, stoeck: null }; }
+
+/* ---------- Rechnen ---------- */
+function roundScore(r, st){
+  // r: {faktor, pA, pB, match, weisA, weisB, stoeck}
+  const f = r.faktor;
+  let a = r.match === 'A' ? st.matchPunkte : r.match === 'B' ? 0 : r.pA;
+  let b = r.match === 'B' ? st.matchPunkte : r.match === 'A' ? 0 : r.pB;
+  const wf = st.weisMitFaktor ? f : 1, sf = st.stoeckMitFaktor ? f : 1;
+  return {
+    A: a * f + r.weisA * wf + (r.stoeck === 'A' ? st.stoeckPunkte * sf : 0),
+    B: b * f + r.weisB * wf + (r.stoeck === 'B' ? st.stoeckPunkte * sf : 0)
+  };
+}
+function totals(g){
+  let A = 0, B = 0;
+  for (const r of g.rounds){ const s = roundScore(r, g.settings); A += s.A; B += s.B; }
+  return { A, B };
+}
+function computePayout(g){
+  // Gibt { perPerson, winner, schneider, matchAdj, byPlayer:{id:chf} }
+  const st = g.settings, t = totals(g);
+  const res = { byPlayer: {}, perPerson: 0, winner: null, schneider: false };
+  g.teams.flat().forEach(id => res.byPlayer[id] = 0);
+  if (t.A === t.B) { res.winner = null; }
+  else {
+    const win = t.A > t.B ? 'A' : 'B', lose = win === 'A' ? 'B' : 'A';
+    const diff = Math.abs(t.A - t.B);
+    let units = diff / (st.punkteProEinheit || 1);
+    if (st.einheitAbrunden) units = Math.floor(units);
+    let amount = st.chfProPartie + units * st.chfProEinheit;
+    if (st.schneiderAktiv && t[lose] < st.schneiderGrenze) { amount *= st.schneiderFaktor; res.schneider = true; }
+    if (st.rundung005) amount = round05(amount);
+    res.winner = win; res.perPerson = amount;
+    const wi = win === 'A' ? 0 : 1;
+    g.teams[wi].forEach(id => res.byPlayer[id] += amount);
+    g.teams[1 - wi].forEach(id => res.byPlayer[id] -= amount);
+  }
+  // Match-Prämie: unabhängig vom Sieger
+  if (st.chfProMatch > 0) {
+    for (const r of g.rounds){
+      if (!r.match) continue;
+      const mi = r.match === 'A' ? 0 : 1;
+      g.teams[mi].forEach(id => res.byPlayer[id] += st.chfProMatch);
+      g.teams[1 - mi].forEach(id => res.byPlayer[id] -= st.chfProMatch);
+    }
+  }
+  if (st.rundung005) for (const k in res.byPlayer) res.byPlayer[k] = round05(res.byPlayer[k]);
+  return res;
+}
+function balances(sinceTs){
+  const b = {}; S.players.forEach(p => b[p.id] = { chf: 0, games: 0, wins: 0 });
+  for (const g of S.games){
+    if (!g.finished || !g.payout) continue;
+    if (sinceTs && g.finishedAt <= sinceTs) continue;
+    for (const id in g.payout.byPlayer){
+      if (!b[id]) continue;
+      b[id].chf += g.payout.byPlayer[id]; b[id].games++;
+      if (g.payout.winner && g.teams[g.payout.winner === 'A' ? 0 : 1].includes(id)) b[id].wins++;
+    }
+  }
+  return b;
+}
+function transfers(bal){
+  // minimale Überweisungen: wer zahlt wem
+  const deb = [], cred = [];
+  for (const id in bal){ const v = Math.round(bal[id].chf * 100) / 100; if (v < -0.004) deb.push({id, v: -v}); else if (v > 0.004) cred.push({id, v}); }
+  deb.sort((a,b)=>b.v-a.v); cred.sort((a,b)=>b.v-a.v);
+  const out = []; let i = 0, j = 0;
+  while (i < deb.length && j < cred.length){
+    const x = Math.min(deb[i].v, cred[j].v);
+    out.push({ from: deb[i].id, to: cred[j].id, v: x });
+    deb[i].v -= x; cred[j].v -= x;
+    if (deb[i].v < 0.005) i++; if (cred[j].v < 0.005) j++;
+  }
+  return out;
+}
+function lastSettlement(){ return S.settlements.length ? S.settlements[S.settlements.length - 1].ts : 0; }
+function checkFinish(g){
+  const z = g.settings.zielpunkte; if (!z) return false;
+  const t = totals(g);
+  return t.A >= z || t.B >= z;
+}
+function finishGame(g){
+  g.finished = true; g.finishedAt = Date.now();
+  g.final = totals(g); g.payout = computePayout(g);
+}
+
+/* ---------- Rendering ---------- */
+function render(){
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  document.getElementById('nav').style.display = tab === 'setup' ? 'none' : 'flex';
+  const m = document.getElementById('main');
+  m.innerHTML = ({ setup: vSetup, spiel: vSpiel, verlauf: vVerlauf, stats: vStats, saldo: vSaldo, einst: vEinst })[tab]();
+  const g = activeGame();
+  document.getElementById('hdr').textContent = g ? 'Partie läuft' : '';
+}
+
+function vSetup(){
+  const names = S.players.length === 4 ? S.players.map(p => p.name) : ['', '', '', ''];
+  return `<div class="card"><h2>Willkommen</h2>
+  <p class="muted">Erfasse einmal eure vier Jasser. Die Namen bleiben gespeichert und lassen sich später in den Einstellungen ändern.</p>
+  ${names.map((n,i) => `<label>Spieler ${i+1}</label><input type="text" id="pn${i}" value="${esc(n)}" placeholder="Name" autocomplete="off">`).join('')}
+  <div style="height:12px"></div>
+  <button class="btn full" data-act="savePlayers">Speichern und loslegen</button>
+  <div style="height:8px"></div>
+  <button class="btn ghost full" data-act="import">Sicherung importieren</button>
+  </div>`;
+}
+
+function pairings(){
+  const [a,b,c,d] = S.players.map(p => p.id);
+  return [ [[a,b],[c,d]], [[a,c],[b,d]], [[a,d],[b,c]] ];
+}
+
+function vSpiel(){
+  const g = activeGame();
+  if (!g){
+    const sel = S.ui_pair ?? 0;
+    return `<div class="card"><h2>Neue Partie</h2>
+      <p class="muted">Wer spielt zusammen?</p>
+      ${pairings().map((p,i) => `<div class="pair ${i===sel?'on':''}" data-act="pair" data-i="${i}">
+        <span class="teamlbl A">${esc(teamNames(p[0]))}</span> <span class="muted">gegen</span> <span class="teamlbl B">${esc(teamNames(p[1]))}</span></div>`).join('')}
+      <p class="muted">Ziel: ${S.settings.zielpunkte ? S.settings.zielpunkte + ' Punkte' : 'keins (manuell beenden)'} · ${chf(S.settings.chfProPartie)} pro Partie und Person${S.settings.chfProEinheit ? ` + ${chf(S.settings.chfProEinheit)} pro ${S.settings.punkteProEinheit} Punkte Differenz` : ''}</p>
+      <button class="btn full" data-act="startGame">Partie starten</button>
+    </div>${backupHint()}`;
+  }
+  const t = totals(g), z = g.settings.zielpunkte;
+  const pct = v => z ? Math.min(100, v / z * 100) : 0;
+  const st = g.settings;
+  const d = draft;
+  const art = st.spielarten[d.art] || st.spielarten[0];
+  const preview = draftValid() ? roundScore(draftToRound(), st) : null;
+  return `
+  <div class="card">
+    <div class="score">
+      <div class="team A"><div class="names">${esc(teamNames(g.teams[0]))}</div><div class="pts">${t.A}</div>
+        <div class="rest">${z ? (t.A >= z ? 'Ziel erreicht' : 'noch ' + (z - t.A)) : ''}</div><div class="bar"><i style="width:${pct(t.A)}%"></i></div></div>
+      <div class="team B"><div class="names">${esc(teamNames(g.teams[1]))}</div><div class="pts">${t.B}</div>
+        <div class="rest">${z ? (t.B >= z ? 'Ziel erreicht' : 'noch ' + (z - t.B)) : ''}</div><div class="bar"><i style="width:${pct(t.B)}%"></i></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>${editRoundIdx !== null ? 'Runde ' + (editRoundIdx + 1) + ' bearbeiten' : 'Runde ' + (g.rounds.length + 1) + ' erfassen'}</h2>
+    <label>Spielart</label>
+    <div class="chips">${st.spielarten.map((s,i) => `<button class="chip ${i===d.art?'on':''}" data-act="art" data-i="${i}">${esc(s.name)} ×${s.faktor}</button>`).join('')}</div>
+
+    <label>Kartenpunkte (eines eingeben, das andere rechnet sich: ${st.kartenpunkte})</label>
+    <div class="grid2">
+      <div><span class="teamlbl A">Team A</span><input class="big" type="number" inputmode="numeric" id="pA" value="${d.match ? '' : d.pA}" ${d.match?'disabled':''} placeholder="${d.match==='A'?'Match':d.match==='B'?'0':'0'}"></div>
+      <div><span class="teamlbl B">Team B</span><input class="big" type="number" inputmode="numeric" id="pB" value="${d.match ? '' : d.pB}" ${d.match?'disabled':''} placeholder="${d.match==='B'?'Match':d.match==='A'?'0':'0'}"></div>
+    </div>
+    <div class="grid2" style="margin-top:6px">
+      <button class="chip ${d.match==='A'?'on':''}" data-act="match" data-t="A">Match Team A</button>
+      <button class="chip ${d.match==='B'?'on':''}" data-act="match" data-t="B">Match Team B</button>
+    </div>
+
+    <label>Weis (ohne Faktor eingeben)</label>
+    <div class="grid2">
+      ${['A','B'].map(T => `<div><span class="teamlbl ${T}">Team ${T}: ${d['weis'+T]}</span>
+        <div class="weis">${[20,50,100,150,200].map(v => `<button data-act="weis" data-t="${T}" data-v="${v}">+${v}</button>`).join('')}<button data-act="weis0" data-t="${T}">0</button></div></div>`).join('')}
+    </div>
+
+    <label>Stöck (${st.stoeckPunkte})</label>
+    <div class="grid2">
+      <button class="chip ${d.stoeck==='A'?'on':''}" data-act="stoeck" data-t="A">Stöck Team A</button>
+      <button class="chip ${d.stoeck==='B'?'on':''}" data-act="stoeck" data-t="B">Stöck Team B</button>
+    </div>
+
+    <p class="muted" id="preview">${preview ? `Diese Runde (${esc(art.name)} ×${art.faktor}): <b class="teamlbl A">A ${preview.A}</b> · <b class="teamlbl B">B ${preview.B}</b>` : 'Punkte eingeben oder Match wählen.'}</p>
+    <div class="row">
+      ${editRoundIdx !== null ? `<button class="btn ghost" data-act="cancelEdit">Abbrechen</button>` : ''}
+      <button class="btn" id="saveRound" data-act="saveRound" ${preview ? '' : 'disabled'}>${editRoundIdx !== null ? 'Änderung speichern' : 'Runde speichern'}</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Runden</h2>
+    ${g.rounds.length ? `<table><tr><th>#</th><th>Spielart</th><th>A</th><th>B</th><th></th></tr>
+      ${g.rounds.map((r,i) => { const s = roundScore(r, st); return `<tr><td>${i+1}</td><td style="text-align:left">${esc(r.artName)} ×${r.faktor}${r.match?' <span class="pill">Match '+r.match+'</span>':''}${r.weisA||r.weisB?' <span class="pill">Weis</span>':''}${r.stoeck?' <span class="pill">Stöck '+r.stoeck+'</span>':''}</td><td>${s.A}</td><td>${s.B}</td><td><button class="btn ghost small" data-act="editRound" data-i="${i}">✎</button></td></tr>`; }).join('')}
+      </table>
+      <div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="undoRound">Letzte Runde löschen</button></div>` : '<p class="muted">Noch keine Runde.</p>'}
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button class="btn ghost" data-act="endGame">Partie jetzt beenden</button>
+      <button class="btn red" data-act="abortGame">Partie verwerfen</button>
+    </div>
+  </div>`;
+}
+
+function draftToRound(){
+  const g = activeGame(), st = g.settings, a = st.spielarten[draft.art] || st.spielarten[0];
+  return { artName: a.name, faktor: a.faktor, pA: int(draft.pA), pB: int(draft.pB), match: draft.match, weisA: draft.weisA, weisB: draft.weisB, stoeck: draft.stoeck };
+}
+function draftValid(){
+  const g = activeGame(); if (!g) return false;
+  if (draft.match) return true;
+  if (draft.pA === '' && draft.pB === '') return false;
+  const a = int(draft.pA), b = int(draft.pB);
+  return a >= 0 && b >= 0 && a + b === g.settings.kartenpunkte;
+}
+
+function backupHint(){
+  const finished = S.games.filter(g => g.finished).length;
+  if (!finished) return '';
+  const days = S.lastBackup ? Math.floor((Date.now() - S.lastBackup) / 864e5) : null;
+  if (days !== null && days < 7) return '';
+  return `<div class="warn">${days === null ? 'Du hast noch nie eine Sicherung gemacht.' : `Letzte Sicherung vor ${days} Tagen.`} Die Daten liegen nur auf diesem Handy. <button class="btn small" data-act="export">Jetzt sichern</button></div>`;
+}
+
+function abendKey(ts){
+  // Jassabend: alles vor 06:00 zählt noch zum Vorabend
+  const d = new Date(ts - 6 * 3600e3);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function abendLabel(key){
+  const [y,m,d] = key.split('-').map(Number);
+  return new Date(y, m-1, d).toLocaleDateString('de-CH', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+}
+function gameHtml(g, ls){
+  const p = g.payout, f = g.final, wi = p.winner;
+  return `<div class="list-item">
+      <div class="row"><div><b>${new Date(g.finishedAt).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})}</b> ${g.finishedAt <= ls ? '<span class="pill">abgerechnet</span>' : ''}</div><div class="right">${p.perPerson ? chf(p.perPerson) + ' p.P.' : ''}${p.schneider ? ' <span class="pill">Schneider</span>' : ''}</div></div>
+      <div><span class="teamlbl A">${esc(teamNames(g.teams[0]))}</span> ${f.A}${wi==='A'?' 🏆':''}</div>
+      <div><span class="teamlbl B">${esc(teamNames(g.teams[1]))}</span> ${f.B}${wi==='B'?' 🏆':''}</div>
+      <details><summary>${g.rounds.length} Runden anzeigen</summary>
+        <table><tr><th>#</th><th>Spielart</th><th>A</th><th>B</th></tr>
+        ${g.rounds.map((r,i) => { const s = roundScore(r, g.settings); return `<tr><td>${i+1}</td><td style="text-align:left">${esc(r.artName)} ×${r.faktor}${r.match?' (Match)':''}</td><td>${s.A}</td><td>${s.B}</td></tr>`; }).join('')}
+        </table>
+        <p class="muted">${Object.entries(p.byPlayer).map(([id,v]) => `${esc(pname(id))}: <span class="${cls(v)}">${chfSigned(v)}</span>`).join(' · ')}</p>
+        <button class="btn ghost small" data-act="reopenGame" data-id="${g.id}">Wieder öffnen</button>
+        <button class="btn red small" data-act="delGame" data-id="${g.id}">Löschen</button>
+      </details>
+    </div>`;
+}
+function vVerlauf(){
+  const list = S.games.filter(g => g.finished);
+  if (!list.length) return `<div class="card"><h2>Jassabende</h2><p class="muted">Noch keine abgeschlossene Partie.</p></div>`;
+  const ls = lastSettlement();
+  const abende = {};
+  for (const g of list) (abende[abendKey(g.startedAt)] ||= []).push(g);
+  const keys = Object.keys(abende).sort().reverse();
+  return `<div class="card"><h2>Jassabende</h2><p class="muted">${keys.length} Abende · ${list.length} Partien</p></div>` +
+    keys.map(k => {
+      const games = abende[k].slice().sort((a,b) => a.finishedAt - b.finishedAt);
+      const bal = {}; S.players.forEach(p => bal[p.id] = { chf: 0, games: 0, wins: 0 });
+      for (const g of games) for (const id in g.payout.byPlayer) if (bal[id]) {
+        bal[id].chf += g.payout.byPlayer[id]; bal[id].games++;
+        if (g.payout.winner && g.teams[g.payout.winner === 'A' ? 0 : 1].includes(id)) bal[id].wins++;
+      }
+      const tr = transfers(bal);
+      return `<div class="card"><h2>${esc(abendLabel(k))}</h2>
+        <table><tr><th>Spieler</th><th>Siege</th><th>Abend</th></tr>
+        ${S.players.map(p => `<tr><td>${esc(p.name)}</td><td>${bal[p.id].wins}/${bal[p.id].games}</td><td class="${cls(bal[p.id].chf)}">${chfSigned(bal[p.id].chf)}</td></tr>`).join('')}
+        </table>
+        ${tr.length ? `<p class="muted" style="margin-bottom:0">Abend-Abrechnung: ${tr.map(x => `${esc(pname(x.from))} → ${esc(pname(x.to))} ${chf(x.v)}`).join(' · ')}</p>` : ''}
+        <details><summary>${games.length} Partien anzeigen</summary>${games.map(g => gameHtml(g, ls)).join('')}</details>
+      </div>`;
+    }).join('');
+}
+
+function vStats(){
+  const list = S.games.filter(g => g.finished && g.payout);
+  if (!list.length) return `<div class="card"><h2>Statistik</h2><p class="muted">Noch keine abgeschlossene Partie.</p></div>`;
+  const P = {}, pair = {}, vs = {};
+  S.players.forEach(p => P[p.id] = { g:0, w:0, l:0, d:0, chf:0, matches:0, pts:0, rounds:0 });
+  const pk = (a,b) => [a,b].sort().join('|');
+  for (const g of list){
+    const w = g.payout.winner;
+    g.teams.forEach((team, ti) => {
+      const T = ti === 0 ? 'A' : 'B', won = w === T, lost = w && !won;
+      for (const id of team){
+        const s = P[id]; if (!s) continue;
+        s.g++; if (won) s.w++; else if (lost) s.l++; else s.d++;
+        s.chf += g.payout.byPlayer[id] || 0;
+        for (const r of g.rounds){ if (r.match === T) s.matches++; s.pts += roundScore(r, g.settings)[T]; s.rounds++; }
+      }
+      const k = pk(team[0], team[1]);
+      const e = pair[k] ||= { ids: team.slice().sort(), g:0, w:0, l:0, d:0, chf:0 };
+      e.g++; if (won) e.w++; else if (lost) e.l++; else e.d++;
+      e.chf += g.payout.byPlayer[team[0]] || 0;
+      // Duell: jeder Spieler gegen jeden Gegner
+      for (const a of team) for (const b of g.teams[1 - ti]){
+        const v = vs[a + '>' + b] ||= { g:0, w:0, l:0 };
+        v.g++; if (won) v.w++; else if (lost) v.l++;
+      }
+    });
+  }
+  const pct = (w, g) => g ? Math.round(w / g * 100) + '%' : '–';
+  const pairs = Object.values(pair).sort((a,b) => (b.w/b.g) - (a.w/a.g) || b.g - a.g);
+  const best = pairs.filter(p => p.g >= 3)[0];
+  return `
+  <div class="card"><h2>Spieler</h2>
+    <table><tr><th>Name</th><th>Sp.</th><th>S</th><th>N</th><th>Quote</th><th>CHF</th></tr>
+    ${S.players.map(p => { const s = P[p.id]; return `<tr><td>${esc(p.name)}</td><td>${s.g}</td><td>${s.w}</td><td>${s.l}</td><td>${pct(s.w, s.g)}</td><td class="${cls(s.chf)}">${chfSigned(s.chf)}</td></tr>`; }).join('')}
+    </table>
+    <p class="muted">Sp. = Partien, S = Siege, N = Niederlagen${list.some(g => !g.payout.winner) ? ' (Unentschieden nicht gezählt)' : ''}.</p>
+    <table style="margin-top:8px"><tr><th>Name</th><th>Matches</th><th>Ø Punkte/Runde</th></tr>
+    ${S.players.map(p => { const s = P[p.id]; return `<tr><td>${esc(p.name)}</td><td>${s.matches}</td><td>${s.rounds ? Math.round(s.pts / s.rounds) : '–'}</td></tr>`; }).join('')}
+    </table>
+  </div>
+  <div class="card"><h2>Partner-Paare</h2>
+    <table><tr><th>Paar</th><th>Sp.</th><th>S</th><th>N</th><th>Quote</th><th>CHF p.P.</th></tr>
+    ${pairs.map(p => `<tr><td>${esc(p.ids.map(pname).join(' & '))}</td><td>${p.g}</td><td>${p.w}</td><td>${p.l}</td><td>${pct(p.w, p.g)}</td><td class="${cls(p.chf)}">${chfSigned(p.chf)}</td></tr>`).join('')}
+    </table>
+    ${best ? `<p class="muted">Bestes Paar (ab 3 Partien): <b>${esc(best.ids.map(pname).join(' & '))}</b> mit ${pct(best.w, best.g)}.</p>` : ''}
+  </div>
+  <div class="card"><h2>Duelle (Siege gegen Gegner)</h2>
+    <p class="muted">Zeile gewinnt gegen Spalte. Gezählt nur, wenn beide in gegnerischen Teams sassen.</p>
+    <table><tr><th></th>${S.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>
+    ${S.players.map(a => `<tr><td>${esc(a.name)}</td>${S.players.map(b => { if (a.id === b.id) return '<td>·</td>'; const v = vs[a.id + '>' + b.id]; return `<td>${v ? v.w + ':' + v.l : '–'}</td>`; }).join('')}</tr>`).join('')}
+    </table>
+  </div>`;
+}
+
+function vSaldo(){
+  const ls = lastSettlement();
+  const open = balances(ls), all = balances(0);
+  const tr = transfers(open);
+  return `<div class="card"><h2>Offener Saldo ${ls ? '<span class="muted">seit ' + fmtDate(ls) + '</span>' : ''}</h2>
+    <table><tr><th>Spieler</th><th>Partien</th><th>Siege</th><th>Saldo</th></tr>
+    ${S.players.map(p => `<tr><td>${esc(p.name)}</td><td>${open[p.id].games}</td><td>${open[p.id].wins}</td><td class="${cls(open[p.id].chf)}">${chfSigned(open[p.id].chf)}</td></tr>`).join('')}
+    </table>
+    <h3>Wer zahlt wem</h3>
+    ${tr.length ? tr.map(x => `<div>${esc(pname(x.from))} → ${esc(pname(x.to))}: <b>${chf(x.v)}</b></div>`).join('') : '<p class="muted">Alles ausgeglichen.</p>'}
+    ${tr.length ? `<div style="height:10px"></div><button class="btn full" data-act="settle">Ausbezahlt: Saldo auf null setzen</button><p class="muted">Die Partien bleiben im Verlauf, sie werden nur als abgerechnet markiert.</p>` : ''}
+  </div>
+  <div class="card"><h2>Gesamt seit Beginn</h2>
+    <table><tr><th>Spieler</th><th>Partien</th><th>Siege</th><th>Saldo</th></tr>
+    ${S.players.map(p => `<tr><td>${esc(p.name)}</td><td>${all[p.id].games}</td><td>${all[p.id].wins}</td><td class="${cls(all[p.id].chf)}">${chfSigned(all[p.id].chf)}</td></tr>`).join('')}
+    </table>
+  </div>${backupHint()}`;
+}
+
+function vEinst(){
+  const st = S.settings;
+  const n = (id, label, v, step='1') => `<div><label>${label}</label><input type="number" inputmode="decimal" step="${step}" data-set="${id}" value="${v}"></div>`;
+  const cb = (id, label) => `<label class="toggle"><input type="checkbox" data-set="${id}" ${st[id]?'checked':''}> <span>${label}</span></label>`;
+  return `
+  <div class="card"><h2>Spieler</h2>
+    ${S.players.map((p,i) => `<label>Spieler ${i+1}</label><input type="text" data-player="${p.id}" value="${esc(p.name)}">`).join('')}
+  </div>
+
+  <div class="card"><h2>Punkte</h2>
+    <p class="muted">Änderungen gelten ab der nächsten Partie. Laufende und alte Partien behalten ihre Regeln.</p>
+    <div class="grid2">
+      ${n('zielpunkte','Zielpunkte (0 = keins)', st.zielpunkte)}
+      ${n('kartenpunkte','Kartenpunkte pro Runde', st.kartenpunkte)}
+      ${n('matchPunkte','Punkte bei Match', st.matchPunkte)}
+      ${n('stoeckPunkte','Stöck', st.stoeckPunkte)}
+    </div>
+    ${cb('weisMitFaktor','Weis mit Faktor der Spielart multiplizieren')}
+    ${cb('stoeckMitFaktor','Stöck mit Faktor multiplizieren')}
+    <h3>Spielarten und Faktor</h3>
+    ${st.spielarten.map((s,i) => `<div class="row" style="margin:4px 0"><input type="text" data-art-name="${i}" value="${esc(s.name)}" style="flex:2"><input type="number" inputmode="numeric" data-art-f="${i}" value="${s.faktor}" style="flex:1"><button class="btn ghost small" style="flex:0" data-act="delArt" data-i="${i}">✕</button></div>`).join('')}
+    <button class="btn ghost small" data-act="addArt">+ Spielart</button>
+  </div>
+
+  <div class="card"><h2>Geld (pro Person)</h2>
+    <p class="muted">Jeder Verlierer zahlt den Betrag, jeder Gewinner erhält ihn.</p>
+    <div class="grid2">
+      ${n('chfProPartie','CHF pro Partie', st.chfProPartie, '0.05')}
+      ${n('chfProMatch','CHF pro Match', st.chfProMatch, '0.05')}
+      ${n('chfProEinheit','CHF pro Einheit Differenz', st.chfProEinheit, '0.05')}
+      ${n('punkteProEinheit','Punkte pro Einheit', st.punkteProEinheit)}
+    </div>
+    ${cb('einheitAbrunden','Nur volle Einheiten zählen (abrunden)')}
+    ${cb('schneiderAktiv','Schneider zählt')}
+    <div class="grid2">
+      ${n('schneiderGrenze','Schneider unter Punkten', st.schneiderGrenze)}
+      ${n('schneiderFaktor','Schneider-Faktor', st.schneiderFaktor, '0.5')}
+    </div>
+    ${cb('rundung005','Auf 5 Rappen runden')}
+    <p class="muted">Beispiel: 2500 zu 1900 ergibt ${chf(exampleAmount())} pro Person.</p>
+  </div>
+
+  <div class="card"><h2>Daten sichern</h2>
+    <p class="muted">Alles liegt nur auf diesem Gerät. Exportiere regelmässig eine Sicherungsdatei (z.B. in iCloud, Google Drive oder per Mail an dich). ${S.lastBackup ? 'Letzte Sicherung: ' + fmtDate(S.lastBackup) : 'Noch keine Sicherung.'}</p>
+    <div class="row"><button class="btn" data-act="export">Exportieren</button><button class="btn ghost" data-act="import">Importieren</button></div>
+    <div style="height:10px"></div>
+    <button class="btn red full" data-act="reset">Alle Daten löschen</button>
+    <p class="muted">Version ${DATA_VERSION} · ${S.games.length} Partien gespeichert</p>
+  </div>`;
+}
+function exampleAmount(){
+  const st = S.settings;
+  let units = 600 / (st.punkteProEinheit || 1); if (st.einheitAbrunden) units = Math.floor(units);
+  let a = st.chfProPartie + units * st.chfProEinheit;
+  if (st.schneiderAktiv && 1900 < st.schneiderGrenze) a *= st.schneiderFaktor;
+  return st.rundung005 ? round05(a) : a;
+}
+
+/* ---------- Aktionen ---------- */
+document.addEventListener('click', e => {
+  const nb = e.target.closest('nav button');
+  if (nb){ tab = nb.dataset.tab; render(); window.scrollTo(0,0); return; }
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act, g = activeGame();
+  switch (act){
+    case 'savePlayers': {
+      const names = [0,1,2,3].map(i => document.getElementById('pn'+i).value.trim());
+      if (names.some(n => !n)) return alert('Bitte alle vier Namen eingeben.');
+      if (new Set(names.map(n => n.toLowerCase())).size < 4) return alert('Die Namen müssen verschieden sein.');
+      S.players = names.map(n => ({ id: uid(), name: n }));
+      save(); tab = 'spiel'; render(); break;
+    }
+    case 'pair': S.ui_pair = int(el.dataset.i); save(); render(); break;
+    case 'startGame': {
+      const p = pairings()[S.ui_pair ?? 0];
+      S.games.push({ id: uid(), startedAt: Date.now(), teams: clone(p), settings: clone(S.settings), rounds: [], finished: false });
+      draft = newDraft(); editRoundIdx = null; save(); render(); break;
+    }
+    case 'art': draft.art = int(el.dataset.i); render(); break;
+    case 'match': draft.match = draft.match === el.dataset.t ? null : el.dataset.t; render(); break;
+    case 'weis': draft['weis'+el.dataset.t] += int(el.dataset.v); render(); break;
+    case 'weis0': draft['weis'+el.dataset.t] = 0; render(); break;
+    case 'stoeck': draft.stoeck = draft.stoeck === el.dataset.t ? null : el.dataset.t; render(); break;
+    case 'saveRound': {
+      if (!draftValid()) return;
+      const r = draftToRound();
+      if (editRoundIdx !== null) g.rounds[editRoundIdx] = r; else g.rounds.push(r);
+      const keepArt = draft.art;
+      draft = newDraft(); draft.art = keepArt; editRoundIdx = null;
+      if (checkFinish(g)){
+        save(); render();
+        const t = totals(g);
+        if (confirm(`Ziel erreicht (${t.A} : ${t.B}). Partie abschliessen?`)) { finishGame(g); save(); showResult(g); }
+      } else { save(); render(); }
+      break;
+    }
+    case 'editRound': {
+      const i = int(el.dataset.i), r = g.rounds[i];
+      const ai = g.settings.spielarten.findIndex(s => s.name === r.artName);
+      draft = { art: ai >= 0 ? ai : 0, pA: r.match ? '' : String(r.pA), pB: r.match ? '' : String(r.pB), match: r.match, weisA: r.weisA, weisB: r.weisB, stoeck: r.stoeck };
+      editRoundIdx = i; render(); window.scrollTo(0, 0); break;
+    }
+    case 'cancelEdit': draft = newDraft(); editRoundIdx = null; render(); break;
+    case 'undoRound': if (g.rounds.length && confirm('Letzte Runde löschen?')) { g.rounds.pop(); save(); render(); } break;
+    case 'endGame': {
+      if (!g.rounds.length) return alert('Noch keine Runde gespielt.');
+      const t = totals(g);
+      if (confirm(`Partie mit ${t.A} : ${t.B} beenden und abrechnen?`)) { finishGame(g); save(); showResult(g); }
+      break;
+    }
+    case 'abortGame': if (confirm('Partie verwerfen? Sie wird nicht gespeichert und nicht abgerechnet.')) { S.games = S.games.filter(x => x !== g); save(); draft = newDraft(); render(); } break;
+    case 'closeModal': document.getElementById('modal').innerHTML = ''; render(); break;
+    case 'delGame': if (confirm('Diese Partie endgültig löschen?')) { S.games = S.games.filter(x => x.id !== el.dataset.id); save(); render(); } break;
+    case 'reopenGame': {
+      if (activeGame()) return alert('Es läuft bereits eine Partie.');
+      const x = S.games.find(x => x.id === el.dataset.id);
+      if (x && confirm('Partie wieder öffnen? Die Abrechnung wird zurückgenommen, bis du sie erneut beendest.')) {
+        x.finished = false; delete x.payout; delete x.final; delete x.finishedAt; save(); tab = 'spiel'; render();
+      }
+      break;
+    }
+    case 'settle': if (confirm('Alle offenen Beträge wurden ausbezahlt?')) { S.settlements.push({ ts: Date.now() }); save(); render(); } break;
+    case 'addArt': S.settings.spielarten.push({ name: 'Neu', faktor: 1 }); save(); render(); break;
+    case 'delArt': if (S.settings.spielarten.length > 1) { S.settings.spielarten.splice(int(el.dataset.i), 1); save(); render(); } break;
+    case 'export': doExport(); break;
+    case 'import': doImport(); break;
+    case 'reset':
+      if (confirm('Wirklich ALLE Daten löschen? Exportiere vorher eine Sicherung.') && confirm('Sicher? Das kann nicht rückgängig gemacht werden.')) {
+        localStorage.removeItem(KEY); S = blank(); tab = 'setup'; render();
+      }
+      break;
+  }
+});
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'pA' || t.id === 'pB'){
+    const g = activeGame(), total = g.settings.kartenpunkte;
+    const other = t.id === 'pA' ? 'pB' : 'pA';
+    draft[t.id] = t.value;
+    if (t.value === '') draft[other] = '';
+    else { const v = int(t.value); draft[other] = v >= 0 && v <= total ? String(total - v) : ''; }
+    document.getElementById(other).value = draft[other];
+    // nur Vorschau aktualisieren, Fokus behalten
+    const prev = document.getElementById('preview'), btn = document.getElementById('saveRound');
+    if (draftValid()){
+      const s = roundScore(draftToRound(), g.settings);
+      prev.innerHTML = `Diese Runde: <b class="teamlbl A">A ${s.A}</b> · <b class="teamlbl B">B ${s.B}</b>`; btn.disabled = false;
+    } else { prev.textContent = int(t.value) > total ? `Höchstens ${total} Punkte.` : 'Punkte eingeben oder Match wählen.'; btn.disabled = true; }
+  }
+});
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.set){
+    const k = t.dataset.set;
+    S.settings[k] = t.type === 'checkbox' ? t.checked : num(t.value, DEFAULT_SETTINGS[k]);
+    save(); render();
+  } else if (t.dataset.player){
+    const p = S.players.find(p => p.id === t.dataset.player), v = t.value.trim();
+    if (p && v) { p.name = v; save(); } else render();
+  } else if (t.dataset.artName !== undefined){
+    S.settings.spielarten[int(t.dataset.artName)].name = t.value.trim() || 'Spielart'; save();
+  } else if (t.dataset.artF !== undefined){
+    S.settings.spielarten[int(t.dataset.artF)].faktor = Math.max(1, num(t.value, 1)); save(); render();
+  }
+});
+
+function showResult(g){
+  const p = g.payout, f = g.final;
+  const w = p.winner ? (p.winner === 'A' ? teamNames(g.teams[0]) : teamNames(g.teams[1])) : null;
+  document.getElementById('modal').innerHTML = `<div class="modal"><div class="sheet">
+    <h2>${w ? '🏆 ' + esc(w) + ' gewinnt' : 'Unentschieden'}</h2>
+    <p><span class="teamlbl A">${esc(teamNames(g.teams[0]))}</span> ${f.A} : ${f.B} <span class="teamlbl B">${esc(teamNames(g.teams[1]))}</span></p>
+    ${p.schneider ? '<p><span class="pill">Schneider</span></p>' : ''}
+    <table><tr><th>Spieler</th><th>Diese Partie</th></tr>
+    ${Object.entries(p.byPlayer).map(([id,v]) => `<tr><td>${esc(pname(id))}</td><td class="${cls(v)}">${chfSigned(v)}</td></tr>`).join('')}</table>
+    <div style="height:12px"></div>
+    <div class="row"><button class="btn ghost" data-act="export">Sicherung speichern</button><button class="btn" data-act="closeModal">OK</button></div>
+  </div></div>`;
+  draft = newDraft();
+}
+
+function doExport(){
+  const data = JSON.stringify(Object.assign({}, S, { exportedAt: new Date().toISOString(), app: 'jass-zaehler' }), null, 2);
+  const d = new Date(), ds = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  const name = `jass-sicherung-${ds}.json`;
+  const file = new File([data], name, { type: 'application/json' });
+  const done = () => { S.lastBackup = Date.now(); save(); render(); toast('Sicherung erstellt'); };
+  // Auf dem Handy: Teilen-Menü (Drive, iCloud, Mail …), sonst Download
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file], title: name }).then(done).catch(err => { if (err.name !== 'AbortError') download(); });
+  } else download();
+  function download(){
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); done();
+  }
+}
+function doImport(){
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = () => {
+    const f = inp.files[0]; if (!f) return;
+    f.text().then(txt => {
+      let d; try { d = JSON.parse(txt); } catch { return alert('Die Datei ist keine gültige Sicherung.'); }
+      if (!d || !Array.isArray(d.players) || !Array.isArray(d.games)) return alert('Die Datei ist keine Jass-Sicherung.');
+      const n = d.games.filter(g => g.finished).length;
+      if (!confirm(`Sicherung mit ${d.players.length} Spielern und ${n} Partien laden? Die aktuellen Daten auf diesem Gerät werden ersetzt.`)) return;
+      delete d.exportedAt; delete d.app;
+      S = migrate(d); save(); tab = S.players.length === 4 ? 'spiel' : 'setup'; render(); toast('Sicherung geladen');
+    });
+  };
+  inp.click();
+}
+
+window.addEventListener('beforeunload', save);
+render();
+</script>
+</body>
+</html>
