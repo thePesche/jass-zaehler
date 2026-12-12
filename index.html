@@ -101,6 +101,11 @@ const KEY = 'jass-zaehler-v1';
 const DATA_VERSION = 1;
 
 const DEFAULT_SETTINGS = {
+  modus: 'schieber',         // 'schieber' oder 'coiffeur'
+  coiffeurArten: [
+    { name: 'Eicheln', faktor: 1 }, { name: 'Rosen', faktor: 2 }, { name: 'Schellen', faktor: 3 },
+    { name: 'Schilten', faktor: 4 }, { name: 'Obenabe', faktor: 5 }, { name: 'Undenufe', faktor: 6 }
+  ],
   zielpunkte: 2500,          // 0 = kein Ziel, Partie manuell beenden
   kartenpunkte: 157,         // Punkte pro Runde inkl. letzter Stich
   matchPunkte: 257,          // Punkte bei Match (157 + 100 Bonus)
@@ -186,7 +191,18 @@ function teamNames(t){ return t.map(pname).join(' & '); }
 function fmtDate(ts){ const d = new Date(ts); return d.toLocaleDateString('de-CH') + ' ' + d.toLocaleTimeString('de-CH', {hour:'2-digit', minute:'2-digit'}); }
 function toast(msg){ const t = document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(), 2200); }
 function activeGame(){ return S.games.find(g => !g.finished); }
-function newDraft(){ return { art: 0, pA: '', pB: '', match: null, weisA: 0, weisB: 0, stoeck: null }; }
+function isCoiffeur(g){ return g.settings.modus === 'coiffeur'; }
+function usedRows(g, skipIdx){
+  const u = new Set();
+  g.rounds.forEach((r, i) => { if (i !== skipIdx && r.ansager) u.add(r.ansager + '|' + r.artIdx); });
+  return u;
+}
+function firstFree(g, T, skipIdx){
+  const u = usedRows(g, skipIdx);
+  const i = g.settings.spielarten.findIndex((_, k) => !u.has(T + '|' + k));
+  return i < 0 ? 0 : i;
+}
+function newDraft(){ return { ansager: null, art: 0, pA: '', pB: '', match: null, weisA: 0, weisB: 0, stoeck: null }; }
 
 /* ---------- Rechnen ---------- */
 function roundScore(r, st){
@@ -265,6 +281,7 @@ function transfers(bal){
 }
 function lastSettlement(){ return S.settlements.length ? S.settlements[S.settlements.length - 1].ts : 0; }
 function checkFinish(g){
+  if (isCoiffeur(g)) return g.rounds.filter(r => r.ansager).length >= 2 * g.settings.spielarten.length;
   const z = g.settings.zielpunkte; if (!z) return false;
   const t = totals(g);
   return t.A >= z || t.B >= z;
@@ -309,7 +326,9 @@ function vSpiel(){
       <p class="muted">Wer spielt zusammen?</p>
       ${pairings().map((p,i) => `<div class="pair ${i===sel?'on':''}" data-act="pair" data-i="${i}">
         <span class="teamlbl A">${esc(teamNames(p[0]))}</span> <span class="muted">gegen</span> <span class="teamlbl B">${esc(teamNames(p[1]))}</span></div>`).join('')}
-      <p class="muted">Ziel: ${S.settings.zielpunkte ? S.settings.zielpunkte + ' Punkte' : 'keins (manuell beenden)'} · ${chf(S.settings.chfProPartie)} pro Partie und Person${S.settings.chfProEinheit ? ` + ${chf(S.settings.chfProEinheit)} pro ${S.settings.punkteProEinheit} Punkte Differenz` : ''}</p>
+      <p class="muted" style="margin-bottom:4px">Spielmodus</p>
+      <div class="chips"><button class="chip ${S.settings.modus!=='coiffeur'?'on':''}" data-act="modus" data-m="schieber">Schieber</button><button class="chip ${S.settings.modus==='coiffeur'?'on':''}" data-act="modus" data-m="coiffeur">Coiffeur</button></div>
+      <p class="muted">${S.settings.modus==='coiffeur' ? `Coiffeur: ${S.settings.coiffeurArten.length} Spielarten (${S.settings.coiffeurArten.map(a => a.name + ' ×' + a.faktor).join(', ')}). Jedes Team spielt jede Spielart einmal. ${chf(S.settings.chfProPartie)} pro Partie und Person.` : `Ziel: ${S.settings.zielpunkte ? S.settings.zielpunkte + ' Punkte' : 'keins (manuell beenden)'} · ${chf(S.settings.chfProPartie)} pro Partie und Person${S.settings.chfProEinheit ? ` + ${chf(S.settings.chfProEinheit)} pro ${S.settings.punkteProEinheit} Punkte Differenz` : ''}`}</p>
       <button class="btn full" data-act="startGame">Partie starten</button>
     </div>${backupHint()}`;
   }
@@ -331,8 +350,14 @@ function vSpiel(){
 
   <div class="card">
     <h2>${editRoundIdx !== null ? 'Runde ' + (editRoundIdx + 1) + ' bearbeiten' : 'Runde ' + (g.rounds.length + 1) + ' erfassen'}</h2>
+    ${isCoiffeur(g) ? `<label>Wer spielt an? (jedes Team spielt jede Spielart einmal)</label>
+    <div class="grid2">
+      <button class="chip ${d.ansager==='A'?'on':''}" data-act="ansager" data-t="A">Team A</button>
+      <button class="chip ${d.ansager==='B'?'on':''}" data-act="ansager" data-t="B">Team B</button>
+    </div>` : ''}
     <label>Spielart</label>
-    <div class="chips">${st.spielarten.map((s,i) => `<button class="chip ${i===d.art?'on':''}" data-act="art" data-i="${i}">${esc(s.name)} ×${s.faktor}</button>`).join('')}</div>
+    <div class="chips">${st.spielarten.map((s,i) => { const used = isCoiffeur(g) && d.ansager && usedRows(g, editRoundIdx).has(d.ansager + '|' + i); return `<button class="chip ${i===d.art?'on':''}" ${used?'disabled style="opacity:.35;text-decoration:line-through"':''} data-act="art" data-i="${i}">${esc(s.name)} ×${s.faktor}</button>`; }).join('')}</div>
+    ${isCoiffeur(g) ? `<p class="muted">Noch offen: Team A ${st.spielarten.length - [...usedRows(g, editRoundIdx)].filter(x => x[0]==='A').length}, Team B ${st.spielarten.length - [...usedRows(g, editRoundIdx)].filter(x => x[0]==='B').length} Spielarten.</p>` : ''}
 
     <label>Kartenpunkte (eines eingeben, das andere rechnet sich: ${st.kartenpunkte})</label>
     <div class="grid2">
@@ -366,7 +391,7 @@ function vSpiel(){
   <div class="card">
     <h2>Runden</h2>
     ${g.rounds.length ? `<table><tr><th>#</th><th>Spielart</th><th>A</th><th>B</th><th></th></tr>
-      ${g.rounds.map((r,i) => { const s = roundScore(r, st); return `<tr><td>${i+1}</td><td style="text-align:left">${esc(r.artName)} ×${r.faktor}${r.match?' <span class="pill">Match '+r.match+'</span>':''}${r.weisA||r.weisB?' <span class="pill">Weis</span>':''}${r.stoeck?' <span class="pill">Stöck '+r.stoeck+'</span>':''}</td><td>${s.A}</td><td>${s.B}</td><td><button class="btn ghost small" data-act="editRound" data-i="${i}">✎</button></td></tr>`; }).join('')}
+      ${g.rounds.map((r,i) => { const s = roundScore(r, st); return `<tr><td>${i+1}</td><td style="text-align:left">${esc(r.artName)} ×${r.faktor}${r.ansager?' <span class="pill">'+r.ansager+' spielt</span>':''}${r.match?' <span class="pill">Match '+r.match+'</span>':''}${r.weisA||r.weisB?' <span class="pill">Weis</span>':''}${r.stoeck?' <span class="pill">Stöck '+r.stoeck+'</span>':''}</td><td>${s.A}</td><td>${s.B}</td><td><button class="btn ghost small" data-act="editRound" data-i="${i}">✎</button></td></tr>`; }).join('')}
       </table>
       <div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="undoRound">Letzte Runde löschen</button></div>` : '<p class="muted">Noch keine Runde.</p>'}
   </div>
@@ -381,10 +406,11 @@ function vSpiel(){
 
 function draftToRound(){
   const g = activeGame(), st = g.settings, a = st.spielarten[draft.art] || st.spielarten[0];
-  return { artName: a.name, faktor: a.faktor, pA: int(draft.pA), pB: int(draft.pB), match: draft.match, weisA: draft.weisA, weisB: draft.weisB, stoeck: draft.stoeck };
+  return { ansager: draft.ansager, artIdx: draft.art, artName: a.name, faktor: a.faktor, pA: int(draft.pA), pB: int(draft.pB), match: draft.match, weisA: draft.weisA, weisB: draft.weisB, stoeck: draft.stoeck };
 }
 function draftValid(){
   const g = activeGame(); if (!g) return false;
+  if (isCoiffeur(g)){ if (!draft.ansager || usedRows(g, editRoundIdx).has(draft.ansager + '|' + draft.art)) return false; }
   if (draft.match) return true;
   if (draft.pA === '' && draft.pB === '') return false;
   const a = int(draft.pA), b = int(draft.pB);
@@ -542,9 +568,14 @@ function vEinst(){
     </div>
     ${cb('weisMitFaktor','Weis mit Faktor der Spielart multiplizieren')}
     ${cb('stoeckMitFaktor','Stöck mit Faktor multiplizieren')}
-    <h3>Spielarten und Faktor</h3>
+    <h3>Standard-Spielmodus</h3>
+    <div class="chips"><button class="chip ${st.modus!=='coiffeur'?'on':''}" data-act="modus" data-m="schieber">Schieber</button><button class="chip ${st.modus==='coiffeur'?'on':''}" data-act="modus" data-m="coiffeur">Coiffeur</button></div>
+    <h3>Spielarten Schieber</h3>
     ${st.spielarten.map((s,i) => `<div class="row" style="margin:4px 0"><input type="text" data-art-name="${i}" value="${esc(s.name)}" style="flex:2"><input type="number" inputmode="numeric" data-art-f="${i}" value="${s.faktor}" style="flex:1"><button class="btn ghost small" style="flex:0" data-act="delArt" data-i="${i}">✕</button></div>`).join('')}
     <button class="btn ghost small" data-act="addArt">+ Spielart</button>
+    <h3>Spielarten Coiffeur (Faktor frei wählbar, z.B. 5, 6, 7 …)</h3>
+    ${st.coiffeurArten.map((s,i) => `<div class="row" style="margin:4px 0"><input type="text" data-cart-name="${i}" value="${esc(s.name)}" style="flex:2"><input type="number" inputmode="numeric" data-cart-f="${i}" value="${s.faktor}" style="flex:1"><button class="btn ghost small" style="flex:0" data-act="delCArt" data-i="${i}">✕</button></div>`).join('')}
+    <button class="btn ghost small" data-act="addCArt">+ Spielart</button>
   </div>
 
   <div class="card"><h2>Geld (pro Person)</h2>
@@ -598,10 +629,16 @@ document.addEventListener('click', e => {
     case 'pair': S.ui_pair = int(el.dataset.i); save(); render(); break;
     case 'startGame': {
       const p = pairings()[S.ui_pair ?? 0];
-      S.games.push({ id: uid(), startedAt: Date.now(), teams: clone(p), settings: clone(S.settings), rounds: [], finished: false });
+      const gs = clone(S.settings);
+      if (gs.modus === 'coiffeur') { gs.spielarten = clone(gs.coiffeurArten); gs.zielpunkte = 0; }
+      S.games.push({ id: uid(), startedAt: Date.now(), teams: clone(p), settings: gs, rounds: [], finished: false });
       draft = newDraft(); editRoundIdx = null; save(); render(); break;
     }
     case 'art': draft.art = int(el.dataset.i); render(); break;
+    case 'ansager': draft.ansager = el.dataset.t; if (usedRows(g, editRoundIdx).has(draft.ansager + '|' + draft.art)) draft.art = firstFree(g, draft.ansager, editRoundIdx); render(); break;
+    case 'modus': S.settings.modus = el.dataset.m; save(); render(); break;
+    case 'addCArt': S.settings.coiffeurArten.push({ name: 'Neu', faktor: S.settings.coiffeurArten.length + 1 }); save(); render(); break;
+    case 'delCArt': if (S.settings.coiffeurArten.length > 1) { S.settings.coiffeurArten.splice(int(el.dataset.i), 1); save(); render(); } break;
     case 'match': draft.match = draft.match === el.dataset.t ? null : el.dataset.t; render(); break;
     case 'weis': draft['weis'+el.dataset.t] += int(el.dataset.v); render(); break;
     case 'weis0': draft['weis'+el.dataset.t] = 0; render(); break;
@@ -622,7 +659,7 @@ document.addEventListener('click', e => {
     case 'editRound': {
       const i = int(el.dataset.i), r = g.rounds[i];
       const ai = g.settings.spielarten.findIndex(s => s.name === r.artName);
-      draft = { art: ai >= 0 ? ai : 0, pA: r.match ? '' : String(r.pA), pB: r.match ? '' : String(r.pB), match: r.match, weisA: r.weisA, weisB: r.weisB, stoeck: r.stoeck };
+      draft = { ansager: r.ansager || null, art: r.artIdx ?? (ai >= 0 ? ai : 0), pA: r.match ? '' : String(r.pA), pB: r.match ? '' : String(r.pB), match: r.match, weisA: r.weisA, weisB: r.weisB, stoeck: r.stoeck };
       editRoundIdx = i; render(); window.scrollTo(0, 0); break;
     }
     case 'cancelEdit': draft = newDraft(); editRoundIdx = null; render(); break;
@@ -684,6 +721,10 @@ document.addEventListener('change', e => {
   } else if (t.dataset.player){
     const p = S.players.find(p => p.id === t.dataset.player), v = t.value.trim();
     if (p && v) { p.name = v; save(); } else render();
+  } else if (t.dataset.cartName !== undefined){
+    S.settings.coiffeurArten[int(t.dataset.cartName)].name = t.value.trim() || 'Spielart'; save();
+  } else if (t.dataset.cartF !== undefined){
+    S.settings.coiffeurArten[int(t.dataset.cartF)].faktor = Math.max(1, num(t.value, 1)); save(); render();
   } else if (t.dataset.artName !== undefined){
     S.settings.spielarten[int(t.dataset.artName)].name = t.value.trim() || 'Spielart'; save();
   } else if (t.dataset.artF !== undefined){
